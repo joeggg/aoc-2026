@@ -8,3 +8,7 @@ edition = "2024"
 [[bin]]
 name = "day-1"
 path = "src/day_1.rs"
+
+[[bin]]
+name = "day-2"
+path = "src/day_2.rs"
