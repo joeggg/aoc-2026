@@ -2,6 +2,7 @@ use aoc_2026::run_solution;
 
 fn main() {
     run_solution(4, 1, part_1);
+    run_solution(4, 2, part_2);
 }
 
 fn part_1(data: String) -> u64 {
@@ -9,8 +10,17 @@ fn part_1(data: String) -> u64 {
     find_minimum_instructions(barcodes)
 }
 
+fn part_2(data: String) -> u64 {
+    let barcode = parse_data_one_barcode(data);
+    find_minimum_instructions(vec![barcode])
+}
+
 fn parse_data(data: String) -> Vec<String> {
     data.lines().map(String::from).collect()
+}
+
+fn parse_data_one_barcode(data: String) -> String {
+    data.replace("\n", "")
 }
 
 fn find_minimum_instructions(barcodes: Vec<String>) -> u64 {
