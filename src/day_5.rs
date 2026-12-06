@@ -4,40 +4,65 @@ use aoc_2026::run_solution;
 
 fn main() {
     run_solution(5, 1, part_1);
+    run_solution(5, 2, part_2);
 }
 
 fn part_1(data: String) -> u32 {
     let commands = parse_data(data);
-    possible_numbers(commands).into_iter().sum()
+    println!("{:?}", commands);
+
+    let screen = Screen::new();
+    let numbers = HashSet::from([0]);
+
+    possible_numbers(&commands, screen, numbers, 0, Some(3))
+        .into_iter()
+        .sum()
 }
 
-fn possible_numbers(commands: Vec<Command>) -> HashSet<u32> {
-    let mut numbers: HashSet<u32> = HashSet::from([0]);
-    for command1 in commands.iter() {
-        let mut screen = Screen::new();
-        screen.apply(command1);
-        numbers.insert(screen.current_value());
-        for command2 in commands.iter() {
-            let mut screen = Screen::new();
-            screen.apply(command1);
-            screen.apply(command2);
-            numbers.insert(screen.current_value());
-            for command3 in commands.iter() {
-                let mut screen = Screen::new();
-                screen.apply(command1);
-                screen.apply(command2);
-                screen.apply(command3);
-                numbers.insert(screen.current_value());
-            }
-        }
-    }
-    numbers
+fn part_2(data: String) -> u32 {
+    let commands = parse_data(data);
+
+    let screen = Screen::new();
+    let numbers = HashSet::from([0]);
+
+    possible_numbers(&commands, screen, numbers, 0, None)
+        .into_iter()
+        .sum()
 }
 
 fn parse_data(data: String) -> Vec<Command> {
     data.trim().split(" ").map(Command::from).collect()
 }
 
+fn possible_numbers(
+    commands: &[Command],
+    screen: Screen,
+    mut numbers: HashSet<u32>,
+    mut depth: u32,
+    max_depth: Option<u32>,
+) -> HashSet<u32> {
+    if let Some(max_depth) = max_depth
+        && max_depth == depth
+    {
+        return numbers;
+    }
+    depth += 1;
+    for command in commands {
+        let mut screen_cpy = screen.clone();
+        if !screen_cpy.apply(command) {
+            continue;
+        }
+        // Don't reject previously seen numbers when there is a limit, as it's possible to never
+        // explore past them if the first branch to hit it was at its limit
+        if !numbers.insert(screen_cpy.current_value()) && max_depth.is_none() {
+            continue;
+        }
+        numbers = possible_numbers(commands, screen_cpy, numbers, depth, max_depth);
+    }
+    numbers
+}
+
+#[derive(Clone)]
 struct Screen {
     value: String,
 }
@@ -53,12 +78,23 @@ impl Screen {
         self.value.parse().unwrap()
     }
 
-    fn apply(&mut self, command: &Command) {
+    fn apply(&mut self, command: &Command) -> bool {
+        let next_value = self._apply(command);
+        // Return false if command didn't apply
+        if next_value.len() > 4 || next_value == self.value {
+            false
+        } else {
+            self.value = next_value;
+            true
+        }
+    }
+
+    fn _apply(&mut self, command: &Command) -> String {
         match command {
-            Command::Append(digit) => self.value += digit,
-            Command::Multiply(num) => self.value = (num * self.current_value()).to_string(),
-            Command::Divide(num) => self.value = (self.current_value() / num).to_string(),
-            Command::Replace(from, to) => self.value = self.value.replace(from, to),
+            Command::Append(digit) => self.value.clone() + digit,
+            Command::Multiply(num) => (num * self.current_value()).to_string(),
+            Command::Divide(num) => (self.current_value() / num).to_string(),
+            Command::Replace(from, to) => self.value.replace(from, to),
             Command::Oct => {
                 let mut num = self.current_value();
                 let mut chars: Vec<char> = vec![];
@@ -73,13 +109,14 @@ impl Screen {
                     }
                 }
                 // Reverse as the earliest (and lowest order) digits are appended first
-                self.value = chars.into_iter().rev().collect()
+                chars.into_iter().rev().collect()
             }
             Command::Bksp => {
-                let _ = self.value.split_off(self.value.len() - 1);
-                if self.value.is_empty() {
-                    self.value = "0".to_string();
+                let (mut value, _) = self.value.split_at(self.value.len() - 1);
+                if value.is_empty() {
+                    value = "0";
                 }
+                value.to_string()
             }
         }
     }
